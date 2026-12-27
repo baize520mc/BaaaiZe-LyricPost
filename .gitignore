@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.nuxt/
+.output/
+.data/
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Misc
+.DS_Store
+.idea/
+.vscode/
+
+# 运行时数据（SQLite，仅仓库根目录）
+/data/
+
+# Env
+.env
+.env.*
+!.env.example
+dev.log
+
+# 本地工具链与缓存（目录体积大，不入库）
+.toolchain/
+.toolchain24/
+.corepack/
+.pnpm-store/
+.npm-cache/
+
+# 参考源码（体积大，不入库）
+reference/
+
+# 本地文档（不入库）
+*.md

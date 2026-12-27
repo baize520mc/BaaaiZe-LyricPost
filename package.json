@@ -1,0 +1,40 @@
+{
+  "name": "baaaize-lyricpost",
+  "version": "0.1.0",
+  "description": "歌词海报 Web 应用 - 搜歌、选歌词、生成歌词海报/短视频",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.29.3",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "start": "node .output/server/index.mjs",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@applemusic-like-lyrics/core": "^0.6.0",
+    "@applemusic-like-lyrics/lyric": "^0.4.1",
+    "@applemusic-like-lyrics/vue": "^0.6.0",
+    "@lucide/vue": "^1.73.0",
+    "@sansenjian/qq-music-api": "2.6.0",
+    "bcryptjs": "^3.0.3",
+    "lodash-es": "^4.18.1",
+    "mp4-muxer": "^5.2.2",
+    "nuxt": "^4.6.4",
+    "qrcode-generator": "^2.0.4",
+    "vue": "^3.5.45",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@unocss/nuxt": "^66.13.0",
+    "@unocss/preset-wind3": "^66.13.0",
+    "typescript": "^5.9.3",
+    "unocss": "^66.13.0"
+  },
+  "engines": {
+    "node": ">=22.11.0",
+    "pnpm": ">=10.0.0"
+  }
+}

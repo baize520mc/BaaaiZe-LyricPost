@@ -1,0 +1,17 @@
+services:
+  app:
+    # 使用 GitHub Actions 推送的镜像：docker compose pull && docker compose up -d
+    # 本地直接构建：docker compose up -d --build（不需要改 image）
+    image: ghcr.io/baize520mc/baaaize-lyricpost:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      RENDER_MAX_CONCURRENCY: '3'
+      RENDER_TTL_MINUTES: '15'
+      DATA_DIR: /app/data
+      # FFMPEG_PATH: /usr/bin/ffmpeg
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,36 @@
+/* 苹方字体注册（SC 简体，woff2）
+ * 用于 DOM 与 Canvas 渲染统一使用 'PingFang SC' 字体族。
+ * 注意：文件较大（约 8MB/字重），仅在需要时加载。
+ */
+
+@font-face {
+  font-family: 'PingFang SC';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('~/assets/fonts/pingfang-sc-light.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'PingFang SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('~/assets/fonts/pingfang-sc-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'PingFang SC';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('~/assets/fonts/pingfang-sc-medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'PingFang SC';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('~/assets/fonts/pingfang-sc-semibold.woff2') format('woff2');
+}

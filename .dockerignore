@@ -1,0 +1,17 @@
+node_modules
+.output
+.nuxt
+.data
+/data
+.git
+.github
+*.log
+.pnpm-store
+.npm-cache
+.corepack
+.toolchain
+.toolchain24
+reference
+shelved
+*.md
+**/*.md
