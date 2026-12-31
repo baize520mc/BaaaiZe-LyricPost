@@ -16,7 +16,13 @@ import {
   type PosterLine,
   type RenderState
 } from '~/utils/render/types'
-import { canExportVideoClientSide, downloadBlob, exportKaraokeVideo, videoFrameSize } from '~/utils/video/exportVideo'
+import {
+  canExportVideoClientSide,
+  downloadBlob,
+  exportKaraokeVideo,
+  videoExportUnavailableReason,
+  videoFrameSize
+} from '~/utils/video/exportVideo'
 import { clipWindow } from '~/utils/video/clip'
 import PosterCanvas from './PosterCanvas.vue'
 import PlayerBar from './PlayerBar.vue'
@@ -52,6 +58,7 @@ const isMotionMode = computed(() => mode.value !== 'image')
 const isLiveMode = computed(() => mode.value === 'live')
 const isC = computed(() => config.value.templateId === 'templateC')
 const videoSupported = computed(() => canExportVideoClientSide())
+const videoBlockedReason = computed(() => videoExportUnavailableReason())
 /** 音频文件缺失或为试听片段时，视频与 Live 图不可用 */
 const motionDisabled = computed(() => !videoSupported.value || audioIncomplete.value)
 watch(audioIncomplete, (blocked) => {
@@ -542,6 +549,13 @@ const canRender = computed(() => {
                 </button>
               </div>
             </div>
+            <p v-if="videoBlockedReason && !audioIncomplete" class="motion-hint">
+              {{
+                videoBlockedReason === 'insecure'
+                  ? '视频 / Live 图需要通过 HTTPS 访问'
+                  : '当前浏览器不支持视频合成'
+              }}
+            </p>
 
             <template v-if="mode === 'image'">
               <div class="row">
@@ -908,6 +922,11 @@ const canRender = computed(() => {
   flex: 0 0 56px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+.motion-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
 }
 
 .seg {

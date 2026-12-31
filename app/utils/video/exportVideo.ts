@@ -56,6 +56,12 @@ export function canExportVideoClientSide(): boolean {
   )
 }
 
+/** 无法使用纯前端合成的原因；可用时返回 null */
+export function videoExportUnavailableReason(): 'insecure' | 'unsupported' | null {
+  if (typeof window === 'undefined' || canExportVideoClientSide()) return null
+  return window.isSecureContext ? 'unsupported' : 'insecure'
+}
+
 /** 目标画布尺寸：宽固定 1080，高按模板比例取偶 */
 export function videoFrameSize(size: TemplateSize): { width: number; height: number } {
   const width = VIDEO_LIMITS.width
@@ -389,7 +395,11 @@ export function karaokeFrameState(
 
 export async function exportKaraokeVideo(opts: KaraokeVideoOptions): Promise<KaraokeVideoResult> {
   const { state, config, startTime, endTime, audioUrl, fps, posterFirstFrame, onProgress, signal } = opts
-  if (!canExportVideoClientSide()) throw new Error('当前浏览器不支持视频编码')
+  if (!canExportVideoClientSide()) {
+    throw new Error(
+      videoExportUnavailableReason() === 'insecure' ? '视频合成需要通过 HTTPS 访问' : '当前浏览器不支持视频编码'
+    )
+  }
   if (!(endTime > startTime)) throw new Error('歌词时间段无效')
 
   const size = measurePoster(state, config)
