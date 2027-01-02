@@ -1,7 +1,7 @@
 /**
  * Template A —— 方卡（1:1）
  * 视觉：封面主色渐变卡片 + 左侧歌词 + 底部歌名/歌手/水印 + 右下封面缩略图。
- * 画布宽固定 1179，高随歌词数量自适应（最小 1179 = 1:1）。
+ * 画布宽固定 1179，显示封面时最小高 1179（1:1）；隐藏封面时随歌词与页脚内容收缩。
  */
 import type {
   PosterConfig,
@@ -54,11 +54,15 @@ const FONT_MIN = 32
 /** 自动字号上限（歌词少时不再撑到 110，观感更克制） */
 const FONT_MAX = 88
 
+function hasCover(state: RenderState, cfg: PosterConfig): boolean {
+  return cfg.showCover && !!state.coverImage
+}
+
 /** 页脚总高：随 showSong / showWatermark / showCover 动态变化（全隐藏则为 0） */
 function footerHeight(state: RenderState, cfg: PosterConfig): number {
   const hasText = cfg.showSong || cfg.showWatermark
-  const hasCover = cfg.showCover && !!state.coverImage
-  if (!hasText && !hasCover) return 0
+  const cover = hasCover(state, cfg)
+  if (!hasText && !cover) return 0
 
   const textH = hasText
     ? FOOTER.paddingTop +
@@ -66,7 +70,7 @@ function footerHeight(state: RenderState, cfg: PosterConfig): number {
       (cfg.showWatermark ? FOOTER.gapArtistBrand + FOOTER.brandLine : 0) +
       FOOTER.paddingBottom
     : 0
-  const coverH = hasCover ? FOOTER.paddingTop + FOOTER.coverSize + FOOTER.paddingBottom : 0
+  const coverH = cover ? FOOTER.paddingTop + FOOTER.coverSize + FOOTER.paddingBottom : 0
   return Math.max(textH, coverH)
 }
 
@@ -87,11 +91,12 @@ function resolveFontSize(state: RenderState, cfg: PosterConfig): number {
 export function measure(state: RenderState, cfg: PosterConfig): TemplateSize {
   const fs = resolveFontSize(state, cfg)
   const fh = footerHeight(state, cfg)
-  const contentH = state.lines.length ? lyricBlockHeight(state.lines, cfg, fs) : 0
-  const height = Math.max(
-    Math.round(CARD.paddingTop + contentH + fh + (state.lines.length ? CARD.paddingTop : 0)),
-    CARD.minHeight
-  )
+  const contentH = state.lines.length
+    ? lyricBlockHeight(state.lines, cfg, fs)
+    : emptyLyricHeight(cfg, fs)
+  const bottomPad = fh > 0 ? (state.lines.length ? CARD.paddingTop : 0) : CARD.paddingTop
+  const needed = Math.round(CARD.paddingTop + contentH + fh + bottomPad)
+  const height = Math.max(CARD.minHeight, needed)
   return { width: CARD.width, height }
 }
 

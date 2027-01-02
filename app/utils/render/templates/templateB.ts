@@ -6,8 +6,8 @@
  */
 import type { PosterConfig, PosterSongMeta, RenderState, TemplateSize } from '../types'
 import { roundRectPath, truncateText } from '../canvas'
-import { FONT_STACK, drawBackground, drawCoverInRoundRect, inkFor, resolveBackgroundBase, type InkStyle } from '../paint'
-import { drawEmptyLyrics, drawKaraokeBlock, drawLyricBlock, fitLyricFontSize, lyricBlockHeight } from '../lyrics'
+import { FONT_STACK, containCoverRect, drawBackground, drawCoverInRoundRect, inkFor, resolveBackgroundBase, type InkStyle } from '../paint'
+import { drawEmptyLyrics, drawKaraokeBlock, drawLyricBlock, emptyLyricHeight, fitLyricFontSize, lyricBlockHeight } from '../lyrics'
 
 const B = {
   width: 1179,
@@ -40,12 +40,34 @@ const FONT_MIN = 30
 const FONT_MAX = 96
 
 function hasBigCover(state: RenderState, cfg: PosterConfig) {
-  return cfg.showCover && !!state.coverImage
+  // 竖版始终显示封面，不受封面显隐开关影响
+  return !!state.coverImage
+}
+
+/** 布局用大封面矩形：忽略显隐，用于计算隐藏封面后扣除的竖向空间 */
+function coverLayoutRect(state: RenderState) {
+  const img = state.coverImage as HTMLImageElement
+  if (!img) return null
+  return containCoverRect(
+    img.naturalWidth || img.width,
+    img.naturalHeight || img.height,
+    B.paddingX,
+    B.coverTop,
+    B.coverSize,
+    B.coverSize
+  )
+}
+
+/** 大封面按原比例完整显示的矩形（正方形框内 contain） */
+function coverRect(state: RenderState, cfg: PosterConfig) {
+  if (!hasBigCover(state, cfg)) return null
+  return coverLayoutRect(state)
 }
 
 /** 歌词区顶部 y */
 function lyricTop(state: RenderState, cfg: PosterConfig): number {
-  return hasBigCover(state, cfg) ? B.coverTop + B.coverSize + B.coverToLyric : B.coverTop
+  const rect = coverRect(state, cfg)
+  return rect ? rect.y + rect.height + B.coverToLyric : B.coverTop
 }
 
 /** 底部信息块高度（歌名/歌手 + 水印；全隐藏则为 0） */
@@ -70,9 +92,12 @@ function resolveFontSize(state: RenderState, cfg: PosterConfig): number {
 
 export function measure(state: RenderState, cfg: PosterConfig): TemplateSize {
   const fs = resolveFontSize(state, cfg)
-  const contentH = state.lines.length ? lyricBlockHeight(state.lines, cfg, fs) : 0
+  const contentH = state.lines.length
+    ? lyricBlockHeight(state.lines, cfg, fs)
+    : emptyLyricHeight(cfg, fs)
   const needed = Math.round(lyricTop(state, cfg) + contentH + B.metaGap + bottomHeight(cfg))
-  return { width: B.width, height: Math.max(B.baseHeight, needed) }
+  const height = Math.max(B.baseHeight, needed)
+  return { width: B.width, height }
 }
 
 /** 顶部居中大封面（带投影 + 细描边） */
@@ -84,9 +109,8 @@ function drawBigCover(
 ) {
   if (!hasBigCover(state, cfg)) return
   const img = state.coverImage as HTMLImageElement
-  const size = width - B.paddingX * 2
-  const x = B.paddingX
-  const y = B.coverTop
+  const rect = coverRect(state, cfg)
+  if (!rect) return
   const radius = Math.min(cfg.coverRadius * B.coverRadiusScale, B.coverRadiusMax)
 
   // 投影
@@ -94,7 +118,7 @@ function drawBigCover(
   ctx.shadowColor = 'rgba(0,0,0,0.45)'
   ctx.shadowBlur = 56
   ctx.shadowOffsetY = 22
-  roundRectPath(ctx, x, y, size, size, radius)
+  roundRectPath(ctx, rect.x, rect.y, rect.width, rect.height, radius)
   ctx.fillStyle = 'rgba(0,0,0,0.45)'
   ctx.fill()
   ctx.restore()
@@ -104,10 +128,10 @@ function drawBigCover(
     img,
     img.naturalWidth || img.width,
     img.naturalHeight || img.height,
-    x,
-    y,
-    size,
-    size,
+    B.paddingX,
+    B.coverTop,
+    B.coverSize,
+    B.coverSize,
     radius
   )
 }

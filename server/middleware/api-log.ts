@@ -5,6 +5,7 @@ import { getServerTimestamp } from '../utils/serverTime'
 
 function shouldSkip(method: string, pathname: string): boolean {
   if (pathname === '/api/logs') return true
+  if (pathname === '/api/status') return true
   if (pathname.startsWith('/api/proxy/')) return true
   if (pathname.startsWith('/api/livephoto/') && pathname !== '/api/livephoto/create') return true
   if (

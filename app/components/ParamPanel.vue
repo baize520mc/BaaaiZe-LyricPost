@@ -3,11 +3,10 @@
  * 模板与参数面板
  * 所有改动直接写入 usePoster.config，海报预览（PosterCanvas）与导出共用同一份状态。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from '~/components/AppIcon.vue'
 import TemplatePicker from '~/components/TemplatePicker.vue'
 import { usePoster } from '~/composables/usePoster'
-import { useAudioPlayer } from '~/composables/useAudioPlayer'
 import { POSTER_LIMITS, BACKGROUND_PRESETS } from '~/utils/render/types'
 import { getTemplate } from '~/utils/render/templates/index'
 import type { FontWeight } from '~/utils/render/types'
@@ -20,11 +19,32 @@ const {
   selectedCount,
   updateConfig,
   setTemplate,
-  resetConfig
+  resetConfig,
+  coverSource,
+  coverPreviewUrl,
+  loadCustomCover,
+  useOnlineCover
 } = usePoster()
-const { currentSong } = useAudioPlayer()
 
-const coverUrl = computed(() => currentSong.value?.cover ?? '')
+const coverInput = ref<HTMLInputElement | null>(null)
+const coverError = ref('')
+
+const pickOnlineCover = () => {
+  coverError.value = ''
+  useOnlineCover()
+}
+const pickCustomCover = () => {
+  coverError.value = ''
+  coverInput.value?.click()
+}
+const onCustomCoverChange = async (e: Event) => {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const ok = await loadCustomCover(file)
+  coverError.value = ok ? '' : '请选择图片文件'
+}
 
 /** 当前模板支持的参数：不支持的设置直接不渲染（而不是显示后置灰） */
 const caps = computed(() => getTemplate(config.value.templateId).caps)
@@ -92,7 +112,7 @@ const ALIGNS = [
         <div class="group-title">模板</div>
         <TemplatePicker
           :model-value="config.templateId"
-          :cover-url="coverUrl"
+          :cover-url="coverPreviewUrl"
           @update:model-value="setTemplate"
         />
         <div class="row row--canvas">
@@ -205,7 +225,7 @@ const ALIGNS = [
       <section class="group">
         <div class="group-title">显示元素</div>
 
-        <div class="row">
+        <div v-if="caps.coverSwitch" class="row">
           <span class="label">封面</span>
           <button
             class="switch"
@@ -234,6 +254,37 @@ const ALIGNS = [
             <span class="value">{{ config.coverRadius }}</span>
           </div>
         </div>
+
+        <div class="row" :class="{ dim: !config.showCover }">
+          <span class="label">封面来源</span>
+          <div class="seg">
+            <button
+              class="seg-btn"
+              :class="{ active: coverSource === 'online' }"
+              :disabled="!config.showCover"
+              @click="pickOnlineCover"
+            >
+              在线获取
+            </button>
+            <button
+              class="seg-btn"
+              :class="{ active: coverSource === 'custom' }"
+              :disabled="!config.showCover"
+              @click="pickCustomCover"
+            >
+              自定义
+            </button>
+          </div>
+          <input
+            ref="coverInput"
+            class="cover-file"
+            type="file"
+            accept="image/*"
+            aria-label="选择本地封面"
+            @change="onCustomCoverChange"
+          />
+        </div>
+        <p v-if="coverError" class="cover-error">{{ coverError }}</p>
 
         <div class="row">
           <span class="label">歌名 / 歌手</span>
@@ -595,8 +646,19 @@ input[type='range']:disabled {
   background: var(--bg-quaternary);
   color: var(--text-primary);
 }
+.seg-btn:disabled {
+  cursor: default;
+}
 .seg-btn--icon {
   padding: 6px 8px;
+}
+
+.cover-file {
+  display: none;
+}
+.cover-error {
+  font-size: 12px;
+  color: var(--color-error);
 }
 
 .switch {

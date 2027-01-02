@@ -12,8 +12,8 @@
  */
 import type { PosterConfig, RenderState, TemplateSize } from '../types'
 import { truncateText } from '../canvas'
-import { FONT_STACK, css, drawCoverInRoundRect, extractCoverPalette } from '../paint'
-import { drawEmptyLyrics, drawKaraokeBlock, drawLyricBlock, fitLyricFontSize, lyricBlockHeight } from '../lyrics'
+import { FONT_STACK, containCoverRect, css, drawCoverInRoundRect, extractCoverPalette } from '../paint'
+import { drawEmptyLyrics, drawKaraokeBlock, drawLyricBlock, emptyLyricHeight, fitLyricFontSize, lyricBlockHeight } from '../lyrics'
 
 const C = {
   width: 1179,
@@ -70,13 +70,34 @@ function hasCover(state: RenderState, cfg: PosterConfig) {
   return cfg.showCover && !!state.coverImage
 }
 
+/** 布局用照片矩形：忽略显隐，用于计算隐藏封面后扣除的竖向空间 */
+function coverLayoutRect(state: RenderState) {
+  const img = state.coverImage as HTMLImageElement
+  if (!img) return null
+  return containCoverRect(
+    img.naturalWidth || img.width,
+    img.naturalHeight || img.height,
+    C.cardInset,
+    C.photoTop,
+    C.photoSize,
+    C.photoSize
+  )
+}
+
+/** 相纸照片按原比例完整显示的矩形（正方形框内 contain） */
+function coverRect(state: RenderState, cfg: PosterConfig) {
+  if (!hasCover(state, cfg)) return null
+  return coverLayoutRect(state)
+}
+
 /** 歌词行距：参考图约 1.5 倍，用户调小也不低于 1.45 */
 function lyricCfg(cfg: PosterConfig): PosterConfig {
   return { ...cfg, lineHeight: Math.max(cfg.lineHeight, 1.45) }
 }
 
 function photoBottom(state: RenderState, cfg: PosterConfig): number {
-  return hasCover(state, cfg) ? C.photoTop + C.photoSize : C.photoTop
+  const rect = coverRect(state, cfg)
+  return rect ? rect.y + rect.height : C.photoTop
 }
 
 /** 调色条下沿 */
@@ -100,9 +121,17 @@ function footerHeight(cfg: PosterConfig): number {
   return C.footerLine + C.footerPadding
 }
 
+/** 基准高度：隐藏封面时扣除照片占用的竖向空间，保留原有下方留白 */
+function baseHeight(state: RenderState, cfg: PosterConfig): number {
+  if (hasCover(state, cfg)) return C.baseHeight
+  const rect = coverLayoutRect(state)
+  const removed = rect ? rect.height : C.photoSize
+  return Math.max(Math.round(C.baseHeight - removed), 0)
+}
+
 /** 有效歌词字号（基于基准高度，避免行数影响整体密度） */
 function resolveFontSize(state: RenderState, cfg: PosterConfig): number {
-  const avail = C.baseHeight - lyricTop(state, cfg) - C.lyricToFooter - footerHeight(cfg)
+  const avail = baseHeight(state, cfg) - lyricTop(state, cfg) - C.lyricToFooter - footerHeight(cfg)
   return fitLyricFontSize(state.lines, lyricCfg(cfg), {
     maxWidth: C.width - C.cardInset * 2,
     targetHeight: Math.max(avail, 120),
@@ -114,17 +143,18 @@ function resolveFontSize(state: RenderState, cfg: PosterConfig): number {
 
 export function measure(state: RenderState, cfg: PosterConfig): TemplateSize {
   const fs = resolveFontSize(state, cfg)
+  const lcfg = lyricCfg(cfg)
   const contentH = state.lines.length
-    ? lyricBlockHeight(state.lines, lyricCfg(cfg), fs)
-    : 0
+    ? lyricBlockHeight(state.lines, lcfg, fs)
+    : emptyLyricHeight(lcfg, fs)
   const needed = Math.round(
     lyricTop(state, cfg) + contentH + C.lyricToFooter + footerHeight(cfg)
   )
-  return { width: C.width, height: Math.max(C.baseHeight, needed) }
+  return { width: C.width, height: Math.max(baseHeight(state, cfg), needed) }
 }
 
-function drawPhoto(ctx: CanvasRenderingContext2D, state: RenderState) {
-  if (!state.coverImage) return
+function drawPhoto(ctx: CanvasRenderingContext2D, state: RenderState, cfg: PosterConfig) {
+  if (!hasCover(state, cfg)) return
   const img = state.coverImage
   // 方角、无描边：与参考图的“拍立得照片”一致
   drawCoverInRoundRect(
@@ -260,7 +290,7 @@ export function draw(ctx: CanvasRenderingContext2D, state: RenderState, cfg: Pos
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, width, height)
 
-  drawPhoto(ctx, state)
+  drawPhoto(ctx, state, cfg)
   drawPalette(ctx, state, width, paletteBottom(state, cfg) - C.paletteHeight)
 
   if (cfg.showSong) drawHeadline(ctx, state, cfg, width, headTop(state, cfg))

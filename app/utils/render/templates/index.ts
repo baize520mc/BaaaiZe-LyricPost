@@ -19,6 +19,8 @@ export interface TemplateCapabilities {
   cardRadius: boolean
   /** 封面圆角 */
   coverRadius: boolean
+  /** 是否显示「封面」显隐开关；false 时始终显示封面 */
+  coverSwitch: boolean
 }
 
 export interface PosterTemplate {
@@ -41,7 +43,7 @@ export interface PosterTemplate {
   draw(ctx: CanvasRenderingContext2D, state: RenderState, cfg: PosterConfig): void
 }
 
-const FULL_CAPS: TemplateCapabilities = { background: true, cardRadius: true, coverRadius: true }
+const FULL_CAPS: TemplateCapabilities = { background: true, cardRadius: true, coverRadius: true, coverSwitch: true }
 
 export const POSTER_TEMPLATES: Record<TemplateId, PosterTemplate> = {
   templateA: {
@@ -64,7 +66,7 @@ export const POSTER_TEMPLATES: Record<TemplateId, PosterTemplate> = {
     defaultAlign: 'left',
     thumbRatio: 9 / 16,
     previewBars: 3,
-    caps: FULL_CAPS,
+    caps: { ...FULL_CAPS, coverSwitch: false },
     measure: measureB,
     draw: drawB
   },
@@ -76,7 +78,7 @@ export const POSTER_TEMPLATES: Record<TemplateId, PosterTemplate> = {
     defaultAlign: 'left',
     thumbRatio: 1179 / 1769,
     previewBars: 4,
-    caps: { background: false, cardRadius: false, coverRadius: false },
+    caps: { background: false, cardRadius: false, coverRadius: false, coverSwitch: true },
     measure: measureC,
     draw: drawC
   },
@@ -88,7 +90,7 @@ export const POSTER_TEMPLATES: Record<TemplateId, PosterTemplate> = {
     defaultAlign: 'center',
     thumbRatio: 4 / 5,
     previewBars: 4,
-    caps: { background: true, cardRadius: true, coverRadius: true },
+    caps: { background: true, cardRadius: true, coverRadius: true, coverSwitch: true },
     measure: measureD,
     draw: drawD
   }

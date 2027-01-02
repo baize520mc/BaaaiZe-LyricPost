@@ -9,6 +9,7 @@ import { roundRectPath, truncateText } from '../canvas'
 import {
   FONT_STACK,
   css,
+  containCoverRect,
   darken,
   drawBlurredCoverBackground,
   drawCoverInRoundRect,
@@ -51,6 +52,26 @@ function hasCover(state: RenderState, cfg: PosterConfig) {
   return cfg.showCover && !!state.coverImage
 }
 
+/** 布局用封面矩形：始终按封面图计算，隐藏封面时保留其占位高度与上下留白 */
+function coverLayoutRect(state: RenderState) {
+  const img = state.coverImage as HTMLImageElement
+  if (!img) return null
+  return containCoverRect(
+    img.naturalWidth || img.width,
+    img.naturalHeight || img.height,
+    D.padding,
+    0,
+    D.coverSize,
+    D.coverSize
+  )
+}
+
+/** 底部封面按原比例完整显示的矩形（正方形框内 contain） */
+function coverRect(state: RenderState, cfg: PosterConfig) {
+  if (!hasCover(state, cfg)) return null
+  return coverLayoutRect(state)
+}
+
 function songTitle(song: PosterSongMeta) {
   return song.title || '未知歌曲'
 }
@@ -89,13 +110,16 @@ function metaTextH(state: RenderState, cfg: PosterConfig): number {
 /** 底部信息行高度（封面高度与文字团取大者） */
 function metaHeight(state: RenderState, cfg: PosterConfig): number {
   const textH = metaTextH(state, cfg)
-  if (textH <= 0) return 0
-  return Math.max(textH, hasCover(state, cfg) ? D.coverSize : 0)
+  const rect = coverLayoutRect(state)
+  if (textH <= 0 && !rect) return 0
+  return Math.max(textH, rect ? rect.height : 0)
 }
 
 /** 信息行文字的左基准线（水印也在这一列，保证与歌名/专辑左对齐） */
 function metaTextX(state: RenderState, cfg: PosterConfig): number {
-  return hasCover(state, cfg) ? D.padding + D.coverSize + D.coverTextGap : D.padding
+  if (!hasCover(state, cfg)) return D.padding
+  const rect = coverLayoutRect(state)
+  return rect ? rect.x + rect.width + D.coverTextGap : D.padding
 }
 
 /** 歌词区（垂直居中）上下边界 */
@@ -121,7 +145,9 @@ function resolveFontSize(state: RenderState, cfg: PosterConfig): number {
 export function measure(state: RenderState, cfg: PosterConfig): TemplateSize {
   const fs = resolveFontSize(state, cfg)
   const mh = metaHeight(state, cfg)
-  const contentH = state.lines.length ? lyricBlockHeight(state.lines, cfg, fs) : 0
+  const contentH = state.lines.length
+    ? lyricBlockHeight(state.lines, cfg, fs)
+    : emptyLyricHeight(cfg, fs)
   const needed = Math.round(
     D.padding + contentH + (mh > 0 ? D.metaGap : 0) + mh + D.padding
   )
@@ -187,10 +213,11 @@ function drawMeta(
 
   const bottom = height - D.padding
   const textX = metaTextX(state, cfg)
+  const metaTop = bottom - mh
 
   if (hasCover(state, cfg)) {
     const img = state.coverImage as HTMLImageElement
-    const y = bottom - D.coverSize
+    const y = metaTop + (mh - D.coverSize) / 2
     drawCoverInRoundRect(
       ctx,
       img,
@@ -214,7 +241,6 @@ function drawMeta(
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
 
-  const metaTop = bottom - mh
   // 文字团在信息行内垂直居中（与左侧封面居中对齐）
   let y = metaTop + (mh - textH) / 2
 

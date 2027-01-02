@@ -40,8 +40,33 @@ const activeId = ref<TemplateId>(defaultPosterConfig.templateId)
 /** 当前模板自己的参数 */
 const config = computed<PosterConfig>(() => templateConfigs.value[activeId.value])
 
-/** 已加载的封面（null = 无封面 / 加载失败） */
-const coverImage = ref<HTMLImageElement | null>(null)
+/** 已加载的在线封面（null = 无封面 / 加载失败） */
+const onlineCoverImage = ref<HTMLImageElement | null>(null)
+
+/** 用户自定义封面（null = 未选择） */
+const customCoverImage = ref<HTMLImageElement | null>(null)
+
+/** 封面来源：在线获取 / 自定义 */
+const coverSource = ref<'online' | 'custom'>('online')
+
+/** 在线封面原始 URL（缩略图预览用） */
+const onlineCoverUrl = ref('')
+
+/** 自定义封面的本地 URL（缩略图预览用） */
+const customCoverUrl = ref('')
+
+/** 实际使用的封面（自定义未选时回退在线封面） */
+const coverImage = computed<HTMLImageElement | null>(() =>
+  coverSource.value === 'custom' && customCoverImage.value
+    ? customCoverImage.value
+    : onlineCoverImage.value
+)
+
+/** 当前封面预览 URL（模板缩略图跟随封面来源） */
+const coverPreviewUrl = computed(() => {
+  if (coverSource.value === 'custom' && customCoverUrl.value) return customCoverUrl.value
+  return onlineCoverUrl.value
+})
 
 /** 当前封面 URL（去重用，避免重复请求） */
 let currentCoverUrl = ''
@@ -55,25 +80,30 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
  */
 export function loadCover(url: string): Promise<void> {
   if (!url) {
-    coverImage.value = null
+    onlineCoverImage.value = null
+    onlineCoverUrl.value = ''
     currentCoverUrl = ''
     pendingLoad = null
+    resetCustomCover()
     return Promise.resolve()
   }
   if (url === currentCoverUrl && pendingLoad) return pendingLoad
-  if (url === currentCoverUrl && coverImage.value) return Promise.resolve()
+  if (url === currentCoverUrl && onlineCoverImage.value) return Promise.resolve()
 
+  // 换歌（封面 URL 变化）时丢弃上一首的自定义封面
+  if (url !== currentCoverUrl) resetCustomCover()
   currentCoverUrl = url
+  onlineCoverUrl.value = url
   pendingLoad = new Promise<void>((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
-      coverImage.value = img
+      if (currentCoverUrl === url) onlineCoverImage.value = img
       pendingLoad = null
       resolve()
     }
     img.onerror = () => {
-      coverImage.value = null
+      if (currentCoverUrl === url) onlineCoverImage.value = null
       pendingLoad = null
       resolve()
     }
@@ -82,11 +112,52 @@ export function loadCover(url: string): Promise<void> {
   return pendingLoad
 }
 
+/** 选择自定义封面：校验类型并解码，失败保持原封面 */
+export function loadCustomCover(file: File): Promise<boolean> {
+  if (file.type && !file.type.startsWith('image/')) return Promise.resolve(false)
+  const url = URL.createObjectURL(file)
+  return new Promise<boolean>((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) {
+        URL.revokeObjectURL(url)
+        resolve(false)
+        return
+      }
+      if (customCoverUrl.value) URL.revokeObjectURL(customCoverUrl.value)
+      customCoverUrl.value = url
+      customCoverImage.value = img
+      coverSource.value = 'custom'
+      resolve(true)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(false)
+    }
+    img.src = url
+  })
+}
+
+/** 切回在线封面 */
+export function useOnlineCover() {
+  coverSource.value = 'online'
+}
+
+/** 释放自定义封面并回到在线封面 */
+function resetCustomCover() {
+  if (customCoverUrl.value) URL.revokeObjectURL(customCoverUrl.value)
+  customCoverUrl.value = ''
+  customCoverImage.value = null
+  coverSource.value = 'online'
+}
+
 /** 清空封面（返回首页 / 换歌前） */
 export function clearCover() {
-  coverImage.value = null
+  onlineCoverImage.value = null
+  onlineCoverUrl.value = ''
   currentCoverUrl = ''
   pendingLoad = null
+  resetCustomCover()
 }
 
 export function usePoster() {
@@ -183,6 +254,8 @@ export function usePoster() {
     config: readonly(config),
     activeTemplateId: readonly(activeId),
     coverImage: readonly(coverImage),
+    coverSource: readonly(coverSource),
+    coverPreviewUrl,
     selectedLines,
     renderState,
     size,
@@ -193,6 +266,8 @@ export function usePoster() {
     setTemplate,
     resetConfig,
     loadCover,
+    loadCustomCover,
+    useOnlineCover,
     clearCover
   }
 }

@@ -393,7 +393,30 @@ export function drawBackground(
   }
 }
 
-/** 以 cover-fit 方式在圆角矩形内绘制封面（含内描边） */
+/** 封面在给定框内按原比例完整显示（contain）后的绘制矩形 */
+export function containCoverRect(
+  srcW: number,
+  srcH: number,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number
+) {
+  if (!srcW || !srcH || boxW <= 0 || boxH <= 0) {
+    return { x, y, width: 0, height: 0 }
+  }
+  const scale = Math.min(boxW / srcW, boxH / srcH)
+  const width = srcW * scale
+  const height = srcH * scale
+  return {
+    x: x + (boxW - width) / 2,
+    y: y + (boxH - height) / 2,
+    width,
+    height
+  }
+}
+
+/** 在圆角矩形框内按原比例完整绘制封面（contain，不裁切，含内描边） */
 export function drawCoverInRoundRect(
   ctx: CanvasRenderingContext2D,
   img: CanvasImageSource,
@@ -407,29 +430,28 @@ export function drawCoverInRoundRect(
   stroke = true,
   strokeColor = 'rgba(255,255,255,0.18)'
 ) {
-  const r = Math.max(0, Math.min(radius, boxW / 2, boxH / 2))
+  const rect = containCoverRect(srcW, srcH, x, y, boxW, boxH)
+  if (rect.width <= 0 || rect.height <= 0) return
+  const r = Math.max(0, Math.min(radius, rect.width / 2, rect.height / 2))
   ctx.save()
   if (r > 0) {
-    beginRoundRect(ctx, x, y, boxW, boxH, r)
+    beginRoundRect(ctx, rect.x, rect.y, rect.width, rect.height, r)
     ctx.clip()
   } else {
     ctx.beginPath()
-    ctx.rect(x, y, boxW, boxH)
+    ctx.rect(rect.x, rect.y, rect.width, rect.height)
     ctx.clip()
   }
-  const scale = Math.max(boxW / srcW, boxH / srcH)
-  const dw = srcW * scale
-  const dh = srcH * scale
-  ctx.drawImage(img, x + (boxW - dw) / 2, y + (boxH - dh) / 2, dw, dh)
+  ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height)
   ctx.restore()
 
   // 内描边（玻璃边缘感）；拍立得式模板可关闭
   if (!stroke) return
   ctx.save()
-  if (r > 0) beginRoundRect(ctx, x, y, boxW, boxH, r)
+  if (r > 0) beginRoundRect(ctx, rect.x, rect.y, rect.width, rect.height, r)
   else {
     ctx.beginPath()
-    ctx.rect(x, y, boxW, boxH)
+    ctx.rect(rect.x, rect.y, rect.width, rect.height)
   }
   ctx.strokeStyle = strokeColor
   ctx.lineWidth = 1

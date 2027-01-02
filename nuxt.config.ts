@@ -1,8 +1,16 @@
 import { fileURLToPath } from 'url'
+import { readFileSync } from 'node:fs'
+
+const pkg = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+) as { version: string }
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2026-01-30',
+  runtimeConfig: {
+    appVersion: pkg.version
+  },
   future: {
     compatibilityVersion: 4
   },
